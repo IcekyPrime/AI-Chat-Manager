@@ -1,0 +1,331 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI Chat Manager</title>
+  <style>
+    @font-face { font-family: "ROG Fonts"; src: url("assets/ROGFonts-Regular.otf") format("opentype"); font-display: swap; }
+    :root {
+      --bg: #f7f8fa;
+      --sidebar: #f2f4f7;
+      --panel: #ffffff;
+      --line: #e4e7ec;
+      --line-strong: #d6dae1;
+      --text: #1f2329;
+      --muted: #747b87;
+      --muted-2: #9aa1ab;
+      --accent: #2f6fed;
+      --accent-soft: #e9f0ff;
+      --danger: #d94a54;
+      --shadow: 0 12px 32px rgba(32, 41, 56, .08);
+      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      color: var(--text);
+      background: var(--bg);
+      font-synthesis: none;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; height: 100vh; overflow: hidden; background: var(--bg); }
+    button, input { font: inherit; }
+    button { border: 0; cursor: pointer; color: inherit; }
+    .app { height: 100vh; display: flex; flex-direction: column; }
+    .topbar { height: 52px; display: flex; align-items: center; justify-content: space-between; padding: 0 16px 0 18px; border-bottom: 1px solid var(--line); background: rgba(255,255,255,.88); backdrop-filter: blur(14px); z-index: 10; }
+    .topbar-left { display: flex; align-items: center; gap: 24px; min-width: 0; }
+    .brand { display: flex; align-items: center; gap: 10px; min-width: 250px; }
+    .brand-mark { width: 27px; height: 27px; border-radius: 8px; display: block; object-fit: cover; }
+    .brand-name { font-size: 14px; font-weight: 650; letter-spacing: -.01em; }
+    .brand-version { display: none; }
+    .app-menu { display: flex; align-items: center; gap: 3px; }
+    .app-menu button { height: 28px; padding: 0 8px; border-radius: 5px; background: transparent; color: var(--muted); font-size: 12px; }
+    .app-menu button:hover { background: #eef0f3; color: var(--text); }
+    .menu-popover { position: fixed; display: none; min-width: 178px; padding: 5px; border: 1px solid var(--line); border-radius: 8px; background: #fff; box-shadow: 0 10px 25px rgba(26,32,44,.15); z-index: 45; }
+    .menu-popover.open { display: block; }
+    .menu-popover button { width: 100%; height: 30px; padding: 0 9px; border-radius: 5px; background: transparent; color: var(--text); text-align: left; font-size: 12px; }
+    .menu-popover button:hover { background: var(--accent-soft); color: #2359ba; }
+    .menu-popover .menu-separator { height: 1px; margin: 4px 0; background: var(--line); }
+    .top-actions { display: flex; align-items: center; gap: 7px; }
+    .icon-btn { width: 30px; height: 30px; display: grid; place-items: center; border-radius: 7px; background: transparent; color: var(--muted); }
+    .icon-btn:hover { background: #eef0f3; color: var(--text); }
+    .icon-btn svg { width: 16px; height: 16px; stroke-width: 1.8; }
+    .workspace { min-height: 0; flex: 1; display: flex; }
+    .sidebar { width: 274px; min-width: 274px; display: flex; flex-direction: column; background: var(--sidebar); border-right: 1px solid var(--line); }
+    .sidebar-scroll { flex: 1; min-height: 0; overflow: auto; padding: 18px 13px 16px; scrollbar-width: thin; }
+    .section-label { padding: 0 9px 8px; color: var(--muted-2); text-transform: uppercase; letter-spacing: .08em; font-size: 10px; font-weight: 700; }
+    .model-list { display: flex; flex-direction: column; gap: 3px; }
+    .model-item { height: 39px; display: flex; align-items: center; gap: 10px; padding: 0 9px; border-radius: 7px; background: transparent; text-align: left; }
+    .model-item:hover { background: #e9ecf0; }
+    .model-item.active { background: #e3e9f7; color: #2359ba; }
+    .model-icon { width: 22px; height: 22px; flex: 0 0 22px; display: grid; place-items: center; border-radius: 6px; color: #fff; font-size: 11px; font-weight: 750; }
+    .model-logo { width: 74%; height: 74%; object-fit: contain; display: block; }
+    .model-icon.has-logo { background: #fff !important; border: 1px solid var(--line); }
+    .model-name { flex: 1; font-size: 13px; font-weight: 540; }
+    .model-external { color: var(--muted-2); opacity: 0; }
+    .model-item:hover .model-external { opacity: 1; }
+    .sidebar-divider { height: 1px; margin: 17px 8px; background: var(--line); }
+    .favorites-head { display: flex; align-items: center; justify-content: space-between; padding: 0 9px 8px; }
+    .favorites-head .section-label { padding: 0; }
+    .tiny-btn { color: var(--muted-2); background: transparent; width: 22px; height: 22px; border-radius: 5px; display: grid; place-items: center; }
+    .tiny-btn:hover { color: var(--text); background: #e6e9ed; }
+    .tiny-btn svg { width: 14px; height: 14px; }
+    .favorite-group { margin-bottom: 14px; }
+    .favorite-group-title { padding: 0 9px 5px; display: flex; align-items: center; gap: 7px; color: var(--muted); font-size: 11px; font-weight: 650; }
+    .favorite-row { height: 35px; display: flex; align-items: center; gap: 8px; padding: 0 8px; border-radius: 6px; cursor: pointer; }
+    .favorite-row:hover { background: #e9ecf0; }
+    .favorite-star { color: #dcab42; font-size: 13px; }
+    .favorite-title { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; flex: 1; font-size: 12px; }
+    .favorite-empty { padding: 7px 9px 3px; color: var(--muted-2); font-size: 11px; line-height: 1.5; }
+    .favorites-scroll { max-height: min(44vh, 430px); overflow-y: auto; overflow-x: hidden; padding-right: 3px; scrollbar-width: thin; }
+    .sidebar-footer { padding: 11px 13px; border-top: 1px solid var(--line); display: flex; align-items: center; gap: 8px; }
+    .privacy-dot { width: 7px; height: 7px; border-radius: 50%; background: #4bad75; box-shadow: 0 0 0 3px #dff2e7; }
+    .privacy-copy { color: var(--muted); font-size: 11px; }
+    .main { min-width: 0; flex: 1; display: flex; flex-direction: column; background: var(--bg); }
+    .tabbar { min-height: 43px; display: flex; align-items: stretch; gap: 3px; padding: 4px 8px 0; border-bottom: 1px solid var(--line); background: #f5f6f8; }
+    .main.split-active > .tabbar { display: none; }
+    .tabs { min-width: 0; flex: 1; display: flex; align-items: stretch; gap: 2px; overflow: auto hidden; }
+    .tab { min-width: 145px; max-width: 225px; display: flex; align-items: center; gap: 8px; padding: 0 9px 0 11px; border: 1px solid transparent; border-bottom: 0; border-radius: 7px 7px 0 0; background: transparent; color: var(--muted); font-size: 12px; }
+    .tab:hover { background: #eef0f3; color: var(--text); }
+    .tab.active { color: var(--text); background: #fff; border-color: var(--line); }
+    .tab-icon { width: 15px; height: 15px; display: grid; place-items: center; border-radius: 4px; color: #fff; font-size: 8px; font-weight: 800; flex: 0 0 15px; }
+    .tab-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; text-align: left; }
+    .tab-close { width: 20px; height: 20px; padding: 0; display: grid; place-items: center; border-radius: 5px; background: transparent; color: var(--muted-2); opacity: 0; }
+    .tab:hover .tab-close, .tab.active .tab-close { opacity: 1; }
+    .tab-close:hover { background: #e4e7ec; color: var(--text); }
+    .tab-close svg { width: 13px; height: 13px; }
+    .tab-actions { display: flex; align-items: center; gap: 3px; padding: 0 2px 0 5px; position: relative; z-index: 10; pointer-events: auto; }
+    .split-toggle.active { color: #2359ba; background: #e3e9f7; }
+    .split-container .pane-tabs { min-width: 0; flex: 1; display: flex; align-items: stretch; gap: 2px; overflow: auto hidden; }
+    .pane-tabs .tabs { overflow: auto hidden; }
+    .pane-tabs .tab-actions { margin-left: auto; }
+    .pane-tabs .pane-split-close { display: grid; }
+    .pane-tabbar { min-height: 43px; display: flex; align-items: stretch; gap: 3px; padding: 4px 8px 0; border-bottom: 1px solid var(--line); background: #f5f6f8; position: relative; z-index: 2; }
+    .pane-tabbar .tabs { min-width: 0; flex: 1; display: flex; align-items: stretch; gap: 2px; overflow: auto hidden; }
+    .pane-tabbar .tab { min-width: 135px; }
+   .content { min-height: 0; flex: 1; position: relative; display: block; }
+    .content-ui { position: absolute; inset: 0; display: flex; min-width: 0; min-height: 0; z-index: 0; }
+    .webview-layer { position: absolute; inset: 0; pointer-events: none; z-index: 1; }
+    .webview-layer webview { pointer-events: auto; }
+    .welcome { height: 100%; width: 100%; overflow: auto; padding: 0 clamp(24px, 4vw, 70px) 28px; }
+    .welcome-inner { width: 100%; min-height: 100%; margin: 0 auto; display: flex; flex-direction: column; }
+    .home-hero { flex: 1; min-height: 260px; display: flex; align-items: center; justify-content: center; padding-top: 0; }
+    .home-wordmark { width: 100%; color: #7a828c; font-family: "ROG Fonts", "Segoe UI", sans-serif; font-size: clamp(54px, 7vw, 104px); font-weight: 400; letter-spacing: .04em; line-height: 1; text-align: center; }
+    .eyebrow { color: var(--accent); font-size: 11px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
+    h1 { margin: 11px 0 9px; font-size: 27px; line-height: 1.15; letter-spacing: -.04em; font-weight: 670; }
+    .welcome-sub { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.65; }
+    .model-grid { margin-top: 29px; display: grid; grid-template-columns: repeat(5, minmax(135px, 1fr)); gap: 10px; }
+    .model-card { min-height: 119px; padding: 16px 15px; text-align: left; border: 1px solid var(--line); border-radius: 10px; background: #fff; box-shadow: 0 1px 1px rgba(18, 24, 40, .02); transition: .15s ease; }
+    .model-card:hover { transform: translateY(-2px); border-color: #b8c9eb; box-shadow: var(--shadow); }
+    .model-card .model-icon { margin-bottom: 13px; }
+    .model-card strong { display: block; font-size: 13px; font-weight: 650; }
+    .model-card span { display: block; margin-top: 5px; color: var(--muted-2); font-size: 11px; }
+    .quick-panel { display: grid; grid-template-columns: 1.1fr .9fr; gap: 12px; margin-top: auto; padding-top: 30px; }
+    .info-card { padding: 17px 18px; border: 1px solid var(--line); border-radius: 9px; background: rgba(255,255,255,.7); }
+    .info-card h3 { margin: 0 0 12px; font-size: 12px; font-weight: 650; }
+    .info-row { display: flex; align-items: center; gap: 9px; color: var(--muted); font-size: 11px; line-height: 1.8; }
+    .info-row + .info-row { margin-top: 6px; }
+    .info-key { width: 21px; height: 21px; display: grid; place-items: center; border: 1px solid var(--line); border-radius: 5px; background: #fff; color: var(--muted); font-size: 10px; }
+    .shortcut { display: inline-flex; align-items: center; gap: 3px; min-width: 45px; }
+    .shortcut kbd { min-width: 20px; height: 20px; padding: 0 4px; display: inline-grid; place-items: center; border: 1px solid var(--line-strong); border-bottom-width: 2px; border-radius: 4px; background: #fff; color: var(--muted); font-family: inherit; font-size: 9px; }
+    .split-container { width: 100%; height: 100%; flex: 1 1 auto; display: flex; min-width: 0; }
+    .pane { min-width: 0; min-height: 0; height: 100%; flex: 1; display: flex; flex-direction: column; background: #fff; }
+    .pane + .pane { border-left: 1px solid var(--line); }
+    .pane-tabbar { min-height: 43px; height: 43px; flex: 0 0 43px; display: flex; align-items: stretch; gap: 3px; padding: 4px 8px 0; border-bottom: 1px solid var(--line); background: #f5f6f8; position: relative; z-index: 2; }
+    .pane-tabs { min-width: 0; flex: 1; display: flex; align-items: stretch; gap: 2px; overflow: auto hidden; }
+    .pane-tabbar .tab { min-width: 125px; max-width: 225px; }
+    .pane-tabbar .tab-actions { padding-right: 0; }
+    .pane-head { height: 35px; padding: 0 10px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--line); background: #fafbfc; }
+    .pane-title { min-width: 0; display: flex; align-items: center; gap: 7px; overflow: hidden; color: var(--muted); font-size: 11px; white-space: nowrap; }
+    .pane-title-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .pane-actions { display: flex; gap: 1px; }
+    .pane-actions .icon-btn { width: 26px; height: 26px; }
+    .frame-wrap { min-height: 0; flex: 1; position: relative; overflow: hidden; background: #fff; }
+    /* The Electron webview is mounted above this slot. An empty div has no
+       intrinsic height, so it must explicitly fill the frame-wrap. */
+    .webview-slot { position: absolute; inset: 0; width: 100%; height: 100%; min-width: 0; min-height: 0; }
+    iframe, webview { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: #fff; display: flex; }
+    .frame-empty { position: absolute; inset: 0; display: grid; place-items: center; background: #fff; }
+    .frame-empty-card { width: min(380px, 80%); padding: 25px; border: 1px solid var(--line); border-radius: 10px; text-align: center; }
+    .frame-empty-card .model-icon { margin: 0 auto 13px; width: 32px; height: 32px; border-radius: 9px; }
+    .frame-empty-card strong { font-size: 14px; }
+    .frame-empty-card p { margin: 8px 0 16px; color: var(--muted); font-size: 12px; line-height: 1.6; }
+    .primary-btn { height: 32px; padding: 0 14px; border-radius: 6px; background: var(--accent); color: #fff; font-size: 12px; font-weight: 600; }
+    .primary-btn:hover { background: #245fce; }
+    .splitter { width: 5px; cursor: col-resize; background: transparent; position: relative; z-index: 2; margin: 0 -2px; }
+    .splitter:hover::after { content: ""; position: absolute; inset: 0 1px; background: var(--accent); opacity: .55; }
+    .toast { position: fixed; left: 50%; bottom: 24px; transform: translate(-50%, 14px); padding: 9px 14px; border: 1px solid var(--line); border-radius: 8px; background: #242a33; color: #fff; box-shadow: var(--shadow); font-size: 12px; opacity: 0; pointer-events: none; transition: .18s ease; z-index: 50; }
+    .toast.show { opacity: 1; transform: translate(-50%, 0); }
+    .modal-backdrop { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; background: rgba(26, 32, 44, .22); z-index: 40; }
+    .modal-backdrop.open { display: flex; }
+    .modal { width: 420px; border: 1px solid var(--line); border-radius: 11px; background: #fff; box-shadow: 0 20px 60px rgba(26, 32, 44, .2); }
+    .modal-head { padding: 18px 20px 14px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--line); }
+    .modal-head strong { font-size: 14px; }
+    .modal-body { padding: 18px 20px 20px; }
+    .field { margin-bottom: 14px; }
+    .field label { display: block; margin-bottom: 6px; color: var(--muted); font-size: 11px; font-weight: 600; }
+    .field input { width: 100%; height: 35px; padding: 0 10px; border: 1px solid var(--line-strong); border-radius: 6px; outline: 0; color: var(--text); font-size: 12px; }
+    .field input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+    .modal-foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
+    .secondary-btn { height: 32px; padding: 0 14px; border: 1px solid var(--line-strong); border-radius: 6px; background: #fff; color: var(--muted); font-size: 12px; }
+    .secondary-btn:hover { background: #f5f6f8; color: var(--text); }
+    .context-menu { position: fixed; display: none; min-width: 162px; padding: 5px; border: 1px solid var(--line); border-radius: 7px; background: #fff; box-shadow: 0 9px 25px rgba(26, 32, 44, .15); z-index: 30; }
+    .context-menu.open { display: block; }
+    .context-item { width: 100%; height: 30px; padding: 0 9px; display: flex; align-items: center; border-radius: 5px; background: transparent; color: var(--text); text-align: left; font-size: 12px; }
+    .context-item:hover { background: var(--accent-soft); color: #2359ba; }
+    .context-item.danger { color: var(--danger); }
+    .context-sep { height: 1px; margin: 4px 0; background: var(--line); }
+    @media (max-width: 1060px) { .sidebar { width: 235px; min-width: 235px; } .model-grid { grid-template-columns: repeat(3, 1fr); } .welcome { padding: 38px 34px; } }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="topbar-left"><div class="brand"><img class="brand-mark" src="assets/app-icon.svg" alt="AI Chat Manager" /><div class="brand-name">AI Chat Manager</div></div><nav class="app-menu" aria-label="Application menu"><button data-menu="file">File</button><button data-menu="edit">Edit</button><button data-menu="view">View</button><button data-menu="window">Window</button></nav></div>
+      <div class="top-actions">
+        <button class="icon-btn" id="refreshAll" title="Refresh current page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M20 11a8.1 8.1 0 0 0-15.5-2M4 5v4h4M4 13a8.1 8.1 0 0 0 15.5 2M20 19v-4h-4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        <button class="icon-btn" id="settingsBtn" title="Provider and session settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M12 15.4a3.4 3.4 0 1 0 0-6.8 3.4 3.4 0 0 0 0 6.8Z"/><path d="m19.4 15 .1.1a1.8 1.8 0 0 1-2.6 2.6l-.1-.1a1.8 1.8 0 0 0-3 .9v.2a1.8 1.8 0 0 1-3.6 0v-.2a1.8 1.8 0 0 0-3-.9l-.1.1a1.8 1.8 0 1 1-2.6-2.6l.1-.1a1.8 1.8 0 0 0-.9-3h-.2a1.8 1.8 0 0 1 0-3.6h.2a1.8 1.8 0 0 0 .9-3l-.1-.1A1.8 1.8 0 1 1 7 2.7l.1.1a1.8 1.8 0 0 0 3-.9v-.2a1.8 1.8 0 0 1 3.6 0v.2a1.8 1.8 0 0 0 3 .9l.1-.1a1.8 1.8 0 1 1 2.6 2.6l-.1.1a1.8 1.8 0 0 0 .9 3h.2a1.8 1.8 0 0 1 0 3.6h-.2a1.8 1.8 0 0 0-.8 3Z" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        <button class="icon-btn" id="addModelBtn" title="Add custom provider"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M12 5v14M5 12h14" stroke-linecap="round"/></svg></button>
+      </div>
+    </header>
+    <div class="menu-popover" id="appMenuPopup"></div>
+    <div class="workspace">
+      <aside class="sidebar">
+        <div class="sidebar-scroll">
+          <div class="section-label">Model Providers</div>
+          <div class="model-list" id="modelList"></div>
+          <div class="sidebar-divider"></div>
+          <div class="favorites-head"><div class="section-label">Saved Chats</div><button class="tiny-btn" id="addFavoriteBtn" title="Save current chat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="m12 4 2.5 5.1 5.5.8-4 3.9.9 5.5-4.9-2.6-4.9 2.6.9-5.5-4-3.9 5.5-.8L12 4Z" stroke-linejoin="round"/></svg></button></div>
+          <div class="favorites-scroll" id="favoriteList"></div>
+        </div>
+        <div class="sidebar-footer"><span class="privacy-dot"></span><span class="privacy-copy">Login data stays on this device</span></div>
+      </aside>
+      <main class="main">
+        <div class="tabbar"><div class="tabs" id="tabs"></div><div class="tab-actions"><button class="icon-btn" id="newTabBtn" title="New tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M12 5v14M5 12h14" stroke-linecap="round"/></svg></button><button class="icon-btn split-toggle" id="splitToggle" title="Split view" onclick="window.toggleSplitFromButton()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="4" y="5" width="16" height="14" rx="2"/><path d="M12 5v14"/></svg></button></div></div>
+        <section class="content" id="content"><div class="content-ui" id="contentUi"></div><div class="webview-layer" id="webviewLayer"></div></section>
+      </main>
+    </div>
+  </div>
+  <div class="toast" id="toast"></div>
+  <div class="context-menu" id="contextMenu"><button class="context-item" data-action="refresh">Refresh page</button><button class="context-item" data-action="favorite">Save current chat</button><div class="context-sep"></div><button class="context-item" data-action="split">Open on the right</button><button class="context-item danger" data-action="close">Close tab</button></div>
+  <div class="modal-backdrop" id="modelModal"><div class="modal"><div class="modal-head"><strong>Add custom provider</strong><button class="icon-btn" id="closeModal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="m7 7 10 10M17 7 7 17" stroke-linecap="round"/></svg></button></div><div class="modal-body"><div class="field"><label>Provider name</label><input id="customName" placeholder="e.g. Claude" autocomplete="off" /></div><div class="field"><label>Official chat URL</label><input id="customUrl" placeholder="https://claude.ai/new" autocomplete="off" /></div><div class="modal-foot"><button class="secondary-btn" id="cancelModal">Cancel</button><button class="primary-btn" id="saveModel">Add provider</button></div></div></div></div>
+  <div class="modal-backdrop" id="settingsModal"><div class="modal"><div class="modal-head"><strong>Settings</strong><button class="icon-btn" id="closeSettings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="m7 7 10 10M17 7 7 17" stroke-linecap="round"/></svg></button></div><div class="modal-body"><div class="field"><label>Default provider for new tabs</label><select id="defaultModelSelect"></select></div><p style="margin:0 0 14px;color:var(--muted);font-size:12px;line-height:1.6">Each provider uses its official web session. Clear it to sign in again next time.</p><div id="sessionList"></div></div></div></div>
+  <script>
+    const builtInModels = [
+      { id: 'deepseek', name: 'DeepSeek', url: 'https://chat.deepseek.com/', letter: 'D', color: '#4d72e5', icon: 'deepseek.svg' },
+      { id: 'doubao', name: 'Doubao', url: 'https://www.doubao.com/chat/', letter: 'D', color: '#3b75f2', icon: 'doubao.png' },
+      { id: 'chatgpt', name: 'ChatGPT', url: 'https://chatgpt.com/', letter: 'G', color: '#1f8b72', icon: 'chatgpt.svg' },
+      { id: 'kimi', name: 'Kimi', url: 'https://kimi.moonshot.cn/', letter: 'K', color: '#7265d7', icon: 'kimi.svg' },
+      { id: 'qwen', name: 'Tongyi Qianwen', url: 'https://www.tongyi.com/', letter: 'Q', color: '#f07d38', icon: 'qwen.svg' }
+    ];
+    const defaultFavorites = [];
+    const state = { models: [], favorites: [], tabs: [], activeTab: null, activePane: 0, paneActive: [null, null], nextTab: 1, split: false, splitRatio: .5, paneTabs: [[], []], defaultModel: 'deepseek' };
+    const frameCache = new Map();
+    const $ = (s) => document.querySelector(s);
+    const esc = (value) => String(value).replace(/[&<>"']/g, (c) => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
+    function loadState() {
+      try { const savedModels = JSON.parse(localStorage.getItem('acm.models')); state.models = savedModels ? savedModels.map((m) => { const builtIn = builtInModels.find((item) => item.id === m.id); return builtIn ? { ...m, name: builtIn.name, url: builtIn.url, icon: builtIn.icon, color: builtIn.color, letter: builtIn.letter } : m; }) : builtInModels; } catch { state.models = builtInModels; }
+      try { const savedFavorites = JSON.parse(localStorage.getItem('acm.favorites')); state.favorites = Array.isArray(savedFavorites) ? savedFavorites.filter((favorite) => !['fav-1', 'fav-2', 'fav-3'].includes(favorite.id)) : defaultFavorites; } catch { state.favorites = defaultFavorites; }
+      try { const savedDefault = localStorage.getItem('acm.defaultModel'); if (savedDefault && state.models.some((m) => m.id === savedDefault)) state.defaultModel = savedDefault; } catch {}
+    }
+    function persist() { try { localStorage.setItem('acm.models', JSON.stringify(state.models)); localStorage.setItem('acm.favorites', JSON.stringify(state.favorites)); localStorage.setItem('acm.defaultModel', state.defaultModel); return true; } catch { return false; } }
+    function modelOf(id) { return state.models.find((m) => m.id === id) || builtInModels[0]; }
+    function icon(model, small = false) { const logo = model.icon ? `<img class="model-logo" src="assets/${esc(model.icon)}" alt="" />` : esc(model.letter || model.name.slice(0,1)); return `<span class="model-icon ${model.icon ? 'has-logo' : ''}" style="background:${esc(model.color || '#667085')};${small ? 'width:15px;height:15px;border-radius:4px;font-size:8px' : ''}">${logo}</span>`; }
+    function renderModels() { $('#modelList').innerHTML = state.models.map((m) => `<button class="model-item" data-model="${esc(m.id)}">${icon(m)}<span class="model-name">${esc(m.name)}</span><span class="model-external">↗</span></button>`).join(''); }
+    function renderFavorites() {
+      if (!state.favorites.length) { $('#favoriteList').innerHTML = '<div class="favorite-empty">No saved chats<br>Open a chat and click the star to save it</div>'; return; }
+      const groups = state.models.map((m) => ({ model:m, items:state.favorites.filter((f) => f.model === m.id) })).filter((g) => g.items.length);
+      $('#favoriteList').innerHTML = groups.map((g) => `<div class="favorite-group"><div class="favorite-group-title">${icon(g.model, true)}<span>${esc(g.model.name)}</span></div>${g.items.map((f) => `<div class="favorite-row" data-favorite="${esc(f.id)}"><span class="favorite-star">★</span><span class="favorite-title" title="${esc(f.title)}">${esc(f.title)}</span></div>`).join('')}</div>`).join('');
+    }
+    function tabButton(tab, paneIndex = null) { const m = modelOf(tab.model); const paneAttr = paneIndex === null ? '' : ` data-pane-tab="${paneIndex}"`; return `<button class="tab ${tab.id === state.activeTab ? 'active' : ''}" draggable="true" data-tab="${esc(tab.id)}"${paneAttr} data-context="${esc(tab.id)}">${icon(m, true)}<span class="tab-title">${esc(tab.title)}</span><span class="tab-close" data-close="${esc(tab.id)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="m7 7 10 10M17 7 7 17" stroke-linecap="round"/></svg></span></button>`; }
+    function renderTabs() {
+      state.paneTabs = state.paneTabs.map((ids) => ids.filter((id) => state.tabs.some((tab) => tab.id === id)));
+      $('#tabs').innerHTML = state.tabs.map(tabButton).join('');
+      $('#splitToggle').classList.toggle('active', state.split); $('#splitToggle').title = state.split ? 'Close split view' : 'Split view';
+    }
+    function paneTabbar(paneIndex) {
+      const ids = state.paneTabs[paneIndex] || [];
+      const tabs = ids.map((id) => state.tabs.find((tab) => tab.id === id)).filter(Boolean).map((tab) => tabButton(tab, paneIndex)).join('');
+      const close = paneIndex === 1 ? '<button class="icon-btn pane-split-close split-toggle active" title="Close split view"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="4" y="5" width="16" height="14" rx="2"/><path d="M12 5v14"/></svg></button>' : '';
+      return `<div class="pane-tabbar" data-pane="${paneIndex}"><div class="pane-tabs">${tabs}</div><div class="tab-actions"><button class="icon-btn pane-new" data-pane-new="${paneIndex}" title="New tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M12 5v14M5 12h14" stroke-linecap="round"/></svg></button>${close}</div></div>`;
+    }
+    function frameHtml(tab, widthOverride) { const contentRect = $('#content')?.getBoundingClientRect(); const width = Math.max(1, Math.round(widthOverride || contentRect?.width || 1)); const height = Math.max(1, Math.round((contentRect?.height || 1) - 35)); const frameStyle = `position:absolute;left:0;top:0;width:${width}px;height:${height}px;`; const frame = window.chatManager?.isElectron ? `<div class="webview-slot" data-frame-slot="${esc(tab.id)}"></div>` : `<iframe src="${esc(tab.url)}" title="${esc(modelOf(tab.model).name)}" style="${frameStyle}"></iframe>`; return `<div class="frame-wrap">${frame}</div>`; }
+    function syncWebviewBounds() { const root = $('#content').getBoundingClientRect(); document.querySelectorAll('#webviewLayer webview[data-tab]').forEach((view) => { const slot = document.querySelector(`[data-frame-slot="${view.dataset.tab}"]`); if (!slot) { view.style.visibility = 'hidden'; return; } const rect = slot.getBoundingClientRect(); view.style.left = `${Math.round(rect.left - root.left)}px`; view.style.top = `${Math.round(rect.top - root.top)}px`; view.style.width = `${Math.max(1, Math.round(rect.width))}px`; view.style.height = `${Math.max(1, Math.round(rect.height))}px`; view.style.visibility = 'visible'; }); }
+    function createCachedWebview(tab) { const view = document.createElement('webview'); const model = modelOf(tab.model); view.src = tab.url; view.title = model.name; view.dataset.tab = tab.id; view.setAttribute('partition', 'persist:ai-chat-manager'); view.setAttribute('allowpopups', ''); view.style.position = 'absolute'; view.style.display = 'flex'; view.style.left = '0px'; view.style.top = '0px'; view.style.width = '1px'; view.style.height = '1px'; view.style.visibility = 'hidden'; const syncUrl = (event) => { const current = state.tabs.find((item) => item.id === view.dataset.tab); if (current && event.url) current.url = event.url; }; view.addEventListener('did-navigate', syncUrl); view.addEventListener('did-navigate-in-page', syncUrl); view.addEventListener('page-title-updated', (event) => { const current = state.tabs.find((item) => item.id === view.dataset.tab); if (current && event.title) { current.title = event.title; renderTabs(); if (state.split) renderContent(); } }); view.addEventListener('did-fail-load', (event) => { if (event.isMainFrame) toast('Page failed to load. Check your network connection'); }); $('#webviewLayer').appendChild(view); frameCache.set(tab.id, view); return view; }
+    function attachCachedWebviews() { document.querySelectorAll('[data-frame-slot]').forEach((slot) => { const tab = state.tabs.find((item) => item.id === slot.dataset.frameSlot); if (!tab) return; if (!frameCache.has(tab.id)) createCachedWebview(tab); }); bindPaneActions(); syncWebviewBounds(); requestAnimationFrame(syncWebviewBounds); }
+    function bindPaneActions() { document.querySelectorAll('[data-pane-fav]').forEach((button) => button.addEventListener('click', (event) => { event.preventDefault(); event.stopPropagation(); favoriteTab(button.dataset.paneFav); })); document.querySelectorAll('[data-pane-refresh]').forEach((button) => button.addEventListener('click', (event) => { event.preventDefault(); event.stopPropagation(); refreshTab(button.dataset.paneRefresh); })); }
+    function bindWebviews() { attachCachedWebviews(); }
+    function emptyPaneHtml() { return '<div class="frame-wrap" aria-label="Empty pane"></div>'; }
+    function paneHtml(tab) { return tab ? `<div class="pane">${frameHtml(tab)}</div>` : emptyPaneHtml(); }
+    function renderContent() {
+      if (!state.tabs.length) { $('.main').classList.remove('split-active'); $('#contentUi').innerHTML = welcomeHtml(); return; }
+      if (!state.split) { $('.main').classList.remove('split-active'); const tab = state.tabs.find((t) => t.id === state.activeTab); $('#contentUi').innerHTML = paneHtml(tab); bindWebviews(); return; }
+      const leftId = state.paneTabs[0]?.[0] || null;
+      const rightId = state.paneTabs[1]?.[0] || null;
+      const left = state.tabs.find((t) => t.id === leftId) || null;
+      const right = state.tabs.find((t) => t.id === rightId) || null;
+      const contentWidth = $('#content').getBoundingClientRect().width;
+      const leftWidth = Math.max(1, Math.round(contentWidth * state.splitRatio));
+      const rightWidth = Math.max(1, Math.round(contentWidth - leftWidth - 5));
+      $('#contentUi').innerHTML = `<div class="split-container"><div class="pane" style="flex:0 0 ${state.splitRatio * 100}%">${paneTabbar(0)}${left ? frameHtml(left, leftWidth) : emptyPaneHtml()}</div><div class="splitter" id="splitter"></div><div class="pane">${paneTabbar(1)}${right ? frameHtml(right, rightWidth) : emptyPaneHtml()}</div></div>`;
+      $('.main').classList.add('split-active');
+      const splitter = $('#splitter'); if (splitter) splitter.addEventListener('mousedown', beginResize); bindWebviews();
+    }    function welcomeHtml() { return `<div class="welcome"><div class="welcome-inner"><div class="home-hero"><div class="home-wordmark">Chat With AI</div></div><div class="quick-panel"><div class="info-card"><h3>Quick Start</h3><div class="info-row"><span class="shortcut"><kbd>Ctrl</kbd><kbd>T</kbd></span><span>Open a new chat tab</span></div><div class="info-row"><span class="shortcut"><kbd>Ctrl</kbd><kbd>W</kbd></span><span>Close the current tab</span></div><div class="info-row"><span class="shortcut"><kbd>Drag</kbd></span><span>Drag a tab to an edge to split the view</span></div></div><div class="info-card"><h3>Privacy & Login</h3><div class="info-row"><span class="info-key">●</span><span>Web cookies and login sessions stay local</span></div><div class="info-row"><span class="info-key">↗</span><span>No page scripts or chat data are uploaded</span></div></div></div></div></div>`; }    function paneOfTab(id) { return state.paneTabs.findIndex((ids) => Array.isArray(ids) && ids.includes(id)); }
+    function moveTabToPane(id, paneIndex) { if (!state.split || !state.tabs.some((tab) => tab.id === id)) return; state.paneTabs = state.paneTabs.map((ids) => ids.filter((tabId) => tabId !== id)); state.paneTabs[paneIndex].unshift(id); state.paneActive[paneIndex] = id; state.activePane = paneIndex; state.activeTab = id; renderTabs(); renderContent(); }
+    function openModel(id, urlOverride, targetPane) { const m = modelOf(id); const tab = { id: `tab-${Date.now()}-${state.nextTab++}`, model:id, title: m.name, url:urlOverride || m.url }; state.tabs.push(tab); state.activeTab = tab.id; if (state.split) { const paneIndex = Number.isInteger(targetPane) ? targetPane : state.activePane; state.paneTabs[paneIndex].unshift(tab.id); state.paneActive[paneIndex] = tab.id; } renderTabs(); renderContent(); }
+    function closeTab(id) { const index = state.tabs.findIndex((t) => t.id === id); if (index < 0) return; const paneIndex = paneOfTab(id); const panePosition = paneIndex >= 0 ? state.paneTabs[paneIndex].indexOf(id) : -1; const view = frameCache.get(id); if (view) { view.remove(); frameCache.delete(id); } state.tabs.splice(index, 1); state.paneTabs = state.paneTabs.map((ids) => ids.filter((tabId) => state.tabs.some((tab) => tab.id === tabId) && tabId !== id)); if (state.paneActive.includes(id)) state.paneActive = state.paneActive.map((activeId, pane) => activeId === id ? (state.paneTabs[pane][0] || null) : activeId); if (state.activeTab === id) { const replacement = paneIndex >= 0 ? state.paneActive[paneIndex] : state.tabs[index - 1]?.id || state.tabs[index]?.id; state.activeTab = replacement || state.tabs[index - 1]?.id || state.tabs[index]?.id || null; } if (!state.tabs.length) { state.split = false; state.paneTabs = [[], []]; state.paneActive = [null, null]; } renderTabs(); renderContent(); }
+    function selectTab(id, paneIndex = state.activePane) { if (!state.tabs.some((t) => t.id === id)) return; state.activeTab = id; if (state.split) { state.activePane = paneIndex === 1 ? 1 : 0; state.paneTabs[state.activePane] = [id, ...state.paneTabs[state.activePane].filter((tabId) => tabId !== id)]; state.paneActive[state.activePane] = id; } renderTabs(); renderContent(); }
+    function toggleSplit() { const active = state.activeTab || state.tabs[0]?.id; if (!state.split && !active) return toast('Open a chat first'); if (state.split) { state.split = false; state.paneTabs = [[], []]; state.paneActive = [null, null]; } else { state.activeTab = active; state.split = true; state.paneTabs = [state.tabs.map((tab) => tab.id), []]; state.paneActive = [active, null]; state.activePane = 0; } renderTabs(); renderContent(); }
+    window.toggleSplitFromButton = () => { toggleSplit(); };
+    function openOnRight(id) { if (!state.tabs.some((t) => t.id === id)) return; if (!state.split) { state.split = true; state.paneTabs = [state.tabs.map((tab) => tab.id), []]; } moveTabToPane(id, 1); }
+    function refreshTab(id) { const tab = state.tabs.find((t) => t.id === id); if (!tab) return; const view = frameCache.get(id); if (view?.reload) { view.reload(); toast('Page refreshed'); return; } renderContent(); toast('Page refreshed'); }
+    function favoriteTab(id) { const tab = state.tabs.find((t) => t.id === id); if (!tab) return; const view = frameCache.get(id); const currentUrl = view?.getURL?.(); if (currentUrl) tab.url = currentUrl; const exists = state.favorites.some((f) => f.url === tab.url && f.model === tab.model); if (!exists) { state.favorites.unshift({ id:`fav-${Date.now()}`, model:tab.model, title:tab.title || modelOf(tab.model).name, url:tab.url }); const stored = persist(); renderFavorites(); toast(stored ? 'Added to saved chats' : 'Could not save this chat'); } else toast('This chat is already saved'); }
+    function toast(text) { const el = $('#toast'); el.textContent = text; el.classList.add('show'); clearTimeout(window.__toast); window.__toast = setTimeout(() => el.classList.remove('show'), 1800); }
+    function beginResize(e) { e.preventDefault(); const content = $('#content'); const move = (ev) => { const rect = content.getBoundingClientRect(); state.splitRatio = Math.max(.25, Math.min(.75, (ev.clientX - rect.left) / rect.width)); renderContent(); }; const up = () => { document.removeEventListener('mousemove', move); document.removeEventListener('mouseup', up); }; document.addEventListener('mousemove', move); document.addEventListener('mouseup', up); }
+    function openModelModal() { $('#modelModal').classList.add('open'); $('#customName').focus(); }
+    function closeModelModal() { $('#modelModal').classList.remove('open'); $('#customName').value = ''; $('#customUrl').value = ''; }
+    const appMenus = { file: [['new-tab', 'New Tab'], ['add-model', 'Add Model'], ['separator'], ['close-tab', 'Close Tab']], edit: [['favorite', 'Add to Favorites'], ['refresh', 'Refresh Page']], view: [['split', 'Split Right'], ['single', 'Single Column'], ['separator'], ['settings', 'Settings']], window: [['new-tab', 'New Tab'], ['close-tab', 'Close Tab']] };
+    function showAppMenu(button) { const popup = $('#appMenuPopup'); const items = appMenus[button.dataset.menu] || []; popup.innerHTML = items.map((item) => item[0] === 'separator' ? '<div class="menu-separator"></div>' : `<button data-menu-action="${item[0]}">${item[1]}</button>`).join(''); const rect = button.getBoundingClientRect(); popup.style.left = `${rect.left}px`; popup.style.top = `${rect.bottom + 5}px`; popup.classList.add('open'); }
+    function closeAppMenu() { $('#appMenuPopup').classList.remove('open'); }
+    function handleMenuAction(action) { closeAppMenu(); if (action === 'new-tab' && state.models[0]) openModel(state.models[0].id); if (action === 'add-model') openModelModal(); if (action === 'close-tab' && state.activeTab) closeTab(state.activeTab); if (action === 'favorite' && state.activeTab) favoriteTab(state.activeTab); if (action === 'refresh' && state.activeTab) refreshTab(state.activeTab); if (action === 'split' && state.activeTab) toggleSplit(); if (action === 'single') { state.split = false; state.paneTabs = [[], []]; renderTabs(); renderContent(); } if (action === 'settings') openSettings(); }
+    function openSettings() { $('#defaultModelSelect').innerHTML = state.models.map((m) => `<option value="${esc(m.id)}">${esc(m.name)}</option>`).join(''); $('#defaultModelSelect').value = state.defaultModel; $('#sessionList').innerHTML = state.models.map((m) => `<div style="display:flex;align-items:center;gap:9px;padding:9px 0;border-top:1px solid var(--line)">${icon(m, true)}<span style="flex:1;font-size:12px">${esc(m.name)}</span><button class="secondary-btn clear-session" data-session-url="${esc(m.url)}" style="height:28px;padding:0 9px;font-size:11px">Clear session</button></div>`).join(''); $('#settingsModal').classList.add('open'); }
+    function closeSettings() { $('#settingsModal').classList.remove('open'); }
+    $('#addModelBtn').addEventListener('click', openModelModal); $('#closeModal').addEventListener('click', closeModelModal); $('#cancelModal').addEventListener('click', closeModelModal);
+    $('#settingsBtn').addEventListener('click', openSettings); $('#closeSettings').addEventListener('click', closeSettings);
+    $('#modelModal').addEventListener('click', (e) => { if (e.target.id === 'modelModal') closeModelModal(); });
+    $('#settingsModal').addEventListener('click', (e) => { if (e.target.id === 'settingsModal') closeSettings(); });
+    document.querySelectorAll('[data-menu]').forEach((button) => button.addEventListener('click', (e) => { e.stopPropagation(); const popup = $('#appMenuPopup'); if (popup.classList.contains('open') && popup.dataset.menu === button.dataset.menu) closeAppMenu(); else { popup.dataset.menu = button.dataset.menu; showAppMenu(button); } }));
+    $('#appMenuPopup').addEventListener('click', (e) => { const action = e.target.closest('[data-menu-action]')?.dataset.menuAction; if (action) handleMenuAction(action); });
+    $('#saveModel').addEventListener('click', () => { const name = $('#customName').value.trim(); const url = $('#customUrl').value.trim(); if (!name || !/^https?:\/\//i.test(url)) { toast('Enter a valid provider name and URL'); return; } const id = `custom-${Date.now()}`; state.models.push({ id, name, url, letter:name.slice(0,1).toUpperCase(), color:'#697586' }); persist(); renderModels(); renderFavorites(); closeModelModal(); openModel(id); toast(`Added ${name}`); });
+    $('#defaultModelSelect').addEventListener('change', () => { state.defaultModel = $('#defaultModelSelect').value; persist(); toast('Default provider updated'); });
+    $('#newTabBtn').addEventListener('click', () => { if (state.defaultModel) openModel(state.defaultModel); });
+    document.addEventListener('click', (e) => { const newButton = e.target.closest('[data-pane-new]'); if (newButton) { openModel(state.defaultModel, null, Number(newButton.dataset.paneNew)); return; } if (e.target.closest('.pane-split-close')) { toggleSplit(); return; } });
+    $('#refreshAll').addEventListener('click', () => { if (state.activeTab) refreshTab(state.activeTab); else toast('No chat is open'); });
+    $('#addFavoriteBtn').addEventListener('click', () => state.activeTab ? favoriteTab(state.activeTab) : toast('Open a chat first'));
+    $('#sessionList').addEventListener('click', async (e) => { const button = e.target.closest('[data-session-url]'); if (!button) return; if (window.chatManager?.clearModelData) { const result = await window.chatManager.clearModelData(button.dataset.sessionUrl); toast(result.ok ? `Session cleared${result.count ? ` (${result.count} items)` : ''}` : 'Clear failed'); } else toast('Session clearing is available in the Electron app'); });
+    $('#content').addEventListener('dragover', (e) => { if (!e.dataTransfer.types.includes('text/tab')) return; if (state.split && e.target.closest('[data-pane]')) e.preventDefault(); });
+    $('#content').addEventListener('drop', (e) => { const id = e.dataTransfer.getData('text/tab'); if (!id) return; const target = e.target.closest('[data-pane]'); if (state.split && target) { e.preventDefault(); moveTabToPane(id, Number(target.dataset.pane)); return; } });
+    document.addEventListener('dragstart', (e) => { const tab = e.target.closest('[data-tab]'); if (tab) { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/tab', tab.dataset.tab); } });
+    document.addEventListener('click', (e) => {
+      if (!e.target.closest('.app-menu') && !e.target.closest('#appMenuPopup')) closeAppMenu();
+      const modelEl = e.target.closest('[data-model]'); if (modelEl) { openModel(modelEl.dataset.model); return; }
+      const favoriteEl = e.target.closest('[data-favorite]'); if (favoriteEl) { const f = state.favorites.find((x) => x.id === favoriteEl.dataset.favorite); if (f) openModel(f.model, f.url); return; }
+      const closeEl = e.target.closest('[data-close]'); if (closeEl) { e.stopPropagation(); closeTab(closeEl.dataset.close); return; }
+      const tabEl = e.target.closest('[data-tab]'); if (tabEl) { selectTab(tabEl.dataset.tab, tabEl.dataset.paneTab === undefined ? state.activePane : Number(tabEl.dataset.paneTab)); return; }
+      const refreshEl = e.target.closest('[data-pane-refresh]'); if (refreshEl) { refreshTab(refreshEl.dataset.paneRefresh); return; }
+      const favEl = e.target.closest('[data-pane-fav]'); if (favEl) { favoriteTab(favEl.dataset.paneFav); return; }
+      if (!e.target.closest('#contextMenu')) $('#contextMenu').classList.remove('open');
+    });
+    document.addEventListener('contextmenu', (e) => { const tab = e.target.closest('[data-context]'); if (!tab) return; e.preventDefault(); const menu = $('#contextMenu'); menu.style.left = `${Math.min(e.clientX, innerWidth - 180)}px`; menu.style.top = `${Math.min(e.clientY, innerHeight - 180)}px`; menu.dataset.tab = tab.dataset.context; menu.classList.add('open'); });
+    $('#contextMenu').addEventListener('click', (e) => { const action = e.target.closest('[data-action]')?.dataset.action; const id = $('#contextMenu').dataset.tab; if (!action) return; $('#contextMenu').classList.remove('open'); if (action === 'refresh') refreshTab(id); if (action === 'favorite') favoriteTab(id); if (action === 'split') openOnRight(id); if (action === 'close') closeTab(id); });
+    document.addEventListener('keydown', (e) => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 't') { e.preventDefault(); if (state.models[0]) openModel(state.models[0].id); } if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'w') { e.preventDefault(); if (state.activeTab) closeTab(state.activeTab); } if (e.key === 'Escape') { closeModelModal(); $('#contextMenu').classList.remove('open'); } });
+    window.addEventListener('resize', syncWebviewBounds);
+    loadState(); renderModels(); renderFavorites(); renderTabs(); renderContent();
+  </script>
+</body>
+</html>
+
+
+
+
+
+
+
+

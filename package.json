@@ -1,0 +1,14 @@
+{
+  "name": "ai-chat-manager",
+  "version": "1.0.23",
+  "description": "AI Chat Manager - local multi-model web chat workspace",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dev": "electron ."
+  },
+  "devDependencies": {
+    "electron": "^45.8.0",
+    "rcedit": "^5.0.2"
+  }
+}
